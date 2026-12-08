@@ -1,0 +1,23 @@
+# Java
+*.class
+*.jar
+*.war
+target/
+
+# Node
+node_modules/
+dist/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Operating system
+.DS_Store
+Thumbs.db
