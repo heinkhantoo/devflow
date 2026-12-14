@@ -2,15 +2,20 @@ package com.devflow.backend.entity;
 
 import jakarta.persistence.*;
 
-import com.devflow.backend.enums.TaskPriority;
-import com.devflow.backend.enums.TaskStatus;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
+import com.devflow.backend.enums.TaskPriority;
+import com.devflow.backend.enums.TaskStatus;
+
 @Entity
 @Table(name = "tasks")
+@EntityListeners(AuditingEntityListener.class)
 public class Task {
 
     protected Task() {
@@ -66,9 +71,11 @@ public class Task {
     @Column(name = "due_date")
     private LocalDate dueDate;
 
+    @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @LastModifiedDate
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 

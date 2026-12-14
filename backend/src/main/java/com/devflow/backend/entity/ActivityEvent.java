@@ -4,14 +4,18 @@ import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-import com.devflow.backend.enums.ActivityEntityType;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.data.annotation.CreatedDate;
 
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
+import com.devflow.backend.enums.ActivityEntityType;
+
 @Entity
 @Table(name = "activity_events")
+@EntityListeners(AuditingEntityListener.class)
 public class ActivityEvent {
 
     protected ActivityEvent() {
@@ -64,6 +68,7 @@ public class ActivityEvent {
     @Column(name = "metadata", nullable = false, columnDefinition = "jsonb")
     private Map<String, Object> metadata;
 
+    @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

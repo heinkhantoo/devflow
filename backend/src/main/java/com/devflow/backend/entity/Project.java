@@ -2,11 +2,16 @@ package com.devflow.backend.entity;
 
 import jakarta.persistence.*;
 
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
 @Table(name = "projects")
+@EntityListeners(AuditingEntityListener.class)
 public class Project {
 
     protected Project() {
@@ -37,9 +42,11 @@ public class Project {
     @Column(name = "archived_at")
     private Instant archivedAt;
 
+    @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @LastModifiedDate
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -67,7 +74,7 @@ public class Project {
         return name;
     }
 
-    public void setName(String name) {
+    public void changeName(String name) {
         this.name = name;
     }
 
@@ -75,7 +82,7 @@ public class Project {
         return description;
     }
 
-    public void setDescription(String description) {
+    public void changeDescription(String description) {
         this.description = description;
     }
 

@@ -5,10 +5,14 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
 
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.data.annotation.CreatedDate;
+
 import com.devflow.backend.enums.ProjectRole;
 
 @Entity
 @Table(name = "project_memberships")
+@EntityListeners(AuditingEntityListener.class)
 public class ProjectMembership {
 
     protected ProjectMembership() {
@@ -38,6 +42,7 @@ public class ProjectMembership {
     @Column(name = "role", nullable = false)
     private ProjectRole role;
 
+    @CreatedDate
     @Column(name = "joined_at", nullable = false, updatable = false)
     private Instant joinedAt;
 

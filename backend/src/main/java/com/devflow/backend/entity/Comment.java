@@ -2,11 +2,16 @@ package com.devflow.backend.entity;
 
 import jakarta.persistence.*;
 
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
 @Table(name = "comments")
+@EntityListeners(AuditingEntityListener.class)
 public class Comment {
 
     protected Comment() {
@@ -34,9 +39,11 @@ public class Comment {
     @Column(name = "content", nullable = false)
     private String content;
 
+    @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @LastModifiedDate
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 

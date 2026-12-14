@@ -2,14 +2,18 @@ package com.devflow.backend.entity;
 
 import jakarta.persistence.*;
 
-import com.devflow.backend.enums.InvitationStatus;
-import com.devflow.backend.enums.ProjectRole;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.data.annotation.CreatedDate;
 
 import java.time.Instant;
 import java.util.UUID;
 
+import com.devflow.backend.enums.InvitationStatus;
+import com.devflow.backend.enums.ProjectRole;
+
 @Entity
 @Table(name = "invitations")
+@EntityListeners(AuditingEntityListener.class)
 public class Invitation {
 
     protected Invitation() {
@@ -65,6 +69,7 @@ public class Invitation {
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
+    @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
