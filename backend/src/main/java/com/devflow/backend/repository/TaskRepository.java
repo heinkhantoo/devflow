@@ -1,5 +1,7 @@
 package com.devflow.backend.repository;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -13,22 +15,25 @@ import java.util.UUID;
 
 public interface TaskRepository extends JpaRepository<Task, UUID> {
 
-    List<Task> findByProject_ProjectId(UUID projectId);
+        List<Task> findByProject_ProjectId(UUID projectId);
 
-    List<Task> findByProject_ProjectIdAndStatus(UUID projectId, TaskStatus status);
+        Page<Task> findByProject_ProjectId(UUID projectId, Pageable pageable);
 
-    List<Task> findByAssignee_UserId(UUID userId);
+        List<Task> findByProject_ProjectIdAndStatus(UUID projectId,
+                        TaskStatus status);
 
-    // ---- Custom Queries ----
-    @Query("""
-            SELECT t
-            FROM task t
-            WHERE t.project.projectId = :projectId
-            AND t.dueDate < :today
-            AND t.status <> :completedStatus
-            ORDER BY t.dueDate ASC
-            """)
-    List<Task> findOverdueTasks(@Param("projectId") UUID projectId,
-            @Param("today") LocalDate today,
-            @Param("completedStatus") TaskStatus status);
+        List<Task> findByAssignee_UserId(UUID userId);
+
+        // ---- Custom Queries ----
+        @Query("""
+                        SELECT t
+                        FROM Task t
+                        WHERE t.project.projectId = :projectId
+                        AND t.dueDate < :today
+                        AND t.status <> :completedStatus
+                        ORDER BY t.dueDate ASC
+                        """)
+        List<Task> findOverdueTasks(@Param("projectId") UUID projectId,
+                        @Param("today") LocalDate today,
+                        @Param("completedStatus") TaskStatus status);
 }
