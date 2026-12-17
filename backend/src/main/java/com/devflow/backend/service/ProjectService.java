@@ -15,6 +15,7 @@ import com.devflow.backend.enums.ProjectRole;
 import com.devflow.backend.repository.ProjectMembershipRepository;
 import com.devflow.backend.repository.ProjectRepository;
 import com.devflow.backend.repository.UserRepository;
+import com.devflow.backend.exception.ResourceAccessDeniedException;
 
 @Service
 public class ProjectService {
@@ -31,6 +32,7 @@ public class ProjectService {
         this.userRepository = userRepository;
     }
 
+    // ---- PROJECT CREATION ----
     @Transactional
     public Project createProject(String name, String description, UUID creatorId) {
 
@@ -47,5 +49,20 @@ public class ProjectService {
         projectMembershipRepository.save(ownerMembership);
 
         return savedProject;
+    }
+
+    // ---- PROEJCT RETRIEVAL ----
+    @Transactional(readOnly = true)
+    public Project getProjectById(UUID projectId, UUID userId) {
+
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new EntityNotFoundException("Project not found"));
+
+        projectMembershipRepository
+                .findByProject_ProjectIdAndUser_UserId(projectId, userId)
+                .orElseThrow(() -> new ResourceAccessDeniedException(
+                        "You are not a member of this project"));
+
+        return project;
     }
 }
