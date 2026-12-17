@@ -2,6 +2,7 @@
 package com.devflow.backend.service.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +16,7 @@ import com.devflow.backend.entity.Project;
 import com.devflow.backend.entity.ProjectMembership;
 import com.devflow.backend.entity.User;
 import com.devflow.backend.enums.ProjectRole;
+import com.devflow.backend.exception.ResourceAccessDeniedException;
 import com.devflow.backend.repository.ProjectMembershipRepository;
 import com.devflow.backend.repository.ProjectRepository;
 import com.devflow.backend.repository.UserRepository;
@@ -38,6 +40,7 @@ class ProjectServiceIntegrationTest {
         @Autowired
         private ProjectMembershipRepository projectMembershipRepository;
 
+        // ---- PROJECT CREATION TESTS ----
         @Test
         void shouldCreateProjectAndOwnerMembership() {
 
@@ -64,4 +67,39 @@ class ProjectServiceIntegrationTest {
 
                 assertThat(membership.getRole()).isEqualTo(ProjectRole.OWNER);
         }
+        // ---- END OF PROJECT CREATION TESTS ----
+
+        // ---- RETRIEVE PROJECT BY ID TESTS ----
+        @Test
+        void shouldRetrieveProjectWhenUserIsMember() {
+                User creator = userRepository.saveAndFlush(new User("John Doe",
+                                "john.retrieve@example.com", "hash"));
+
+                Project project = projectService.createProject("Sales",
+                                "Sales project", creator.getUserId());
+
+                Project result = projectService.getProjectById(
+                                project.getProjectId(), creator.getUserId());
+
+                assertThat(result.getProjectId()).isEqualTo(project.getProjectId());
+                assertThat(result.getName()).isEqualTo("Sales");
+        }
+
+        @Test
+        void shouldRejectProjectRetrievalWhenUserIsNotMember() {
+                User creator = userRepository.saveAndFlush(new User("John Doe",
+                                "john.owner@example.com", "hash"));
+
+                User outsider = userRepository.saveAndFlush(new User("Jane Doe",
+                                "jane.outsider@example.com", "hash"));
+
+                Project project = projectService.createProject("Sales",
+                                "Sales project", creator.getUserId());
+
+                assertThatThrownBy(() -> projectService.getProjectById(project
+                                .getProjectId(), outsider.getUserId())).isInstanceOf(
+                                                ResourceAccessDeniedException.class)
+                                                .hasMessage("You are not a member of this project");
+        }
+        // ---- END OF RETRIEVE PROJECT BY ID TESTS ----
 }

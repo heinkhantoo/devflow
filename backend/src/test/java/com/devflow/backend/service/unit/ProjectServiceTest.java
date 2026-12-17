@@ -3,6 +3,7 @@ package com.devflow.backend.service.unit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 import java.util.Optional;
@@ -25,6 +26,7 @@ import com.devflow.backend.repository.ProjectMembershipRepository;
 import com.devflow.backend.repository.ProjectRepository;
 import com.devflow.backend.repository.UserRepository;
 import com.devflow.backend.service.ProjectService;
+import com.devflow.backend.exception.ResourceAccessDeniedException;
 
 @ExtendWith(MockitoExtension.class)
 class ProjectServiceTest {
@@ -48,6 +50,7 @@ class ProjectServiceTest {
                 creator = new User("John Doe", "john@example.com", "hash_password");
         }
 
+        // ---- PROJECT CREATION TESTS ----
         @Test
         void shouldCreateProjectSuccessfully() {
                 UUID creatorId = UUID.randomUUID();
@@ -121,4 +124,70 @@ class ProjectServiceTest {
 
                 verify(projectMembershipRepository, never()).save(any());
         }
+        // ---- END OF PROJECT CREATION TESTS ----
+
+        // ---- RETRIEVE PROJECT BY ID TESTS ----
+        @Test
+        void shouldGetProjectWhenUserIsMember() {
+                UUID projectId = UUID.randomUUID();
+                UUID userId = UUID.randomUUID();
+
+                Project project = new Project("Sales", "Sales project", creator);
+                ProjectMembership membership = new ProjectMembership(creator,
+                                project, ProjectRole.MEMBER);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                userId)).thenReturn(Optional
+                                                                .of(membership));
+
+                Project result = projectService.getProjectById(projectId, userId);
+
+                assertThat(result).isSameAs(project);
+
+                verify(projectRepository).findById(projectId);
+                verify(projectMembershipRepository)
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                userId);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenProjectDoesNotExist() {
+                UUID projectId = UUID.randomUUID();
+                UUID userId = UUID.randomUUID();
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.empty());
+
+                assertThatThrownBy(() -> projectService.getProjectById(projectId,
+                                userId)).isInstanceOf(EntityNotFoundException.class)
+                                                .hasMessage("Project not found");
+
+                verifyNoInteractions(projectMembershipRepository);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenUserIsNotMember() {
+                UUID projectId = UUID.randomUUID();
+                UUID userId = UUID.randomUUID();
+
+                Project project = new Project("Sales", "Sales project", creator);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                userId)).thenReturn(
+                                                                Optional.empty());
+
+                assertThatThrownBy(() -> projectService.getProjectById(projectId,
+                                userId)).isInstanceOf(
+                                                ResourceAccessDeniedException.class)
+                                                .hasMessage("You are not a member of this project");
+        }
+        // ---- END OF RETRIEVE PROJECT BY ID TESTS ----
 }
