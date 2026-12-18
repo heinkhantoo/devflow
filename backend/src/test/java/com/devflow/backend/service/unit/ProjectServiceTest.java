@@ -8,6 +8,7 @@ import static org.mockito.Mockito.*;
 
 import java.util.Optional;
 import java.util.UUID;
+import java.util.List;
 
 import jakarta.persistence.EntityNotFoundException;
 
@@ -190,4 +191,68 @@ class ProjectServiceTest {
                                                 .hasMessage("You are not a member of this project");
         }
         // ---- END OF RETRIEVE PROJECT BY ID TESTS ----
+
+        // ---- RETRIEVE PROEJCTS BY USERID TESTS ----
+        @Test
+        void shouldReturnAllProjectsForUser() {
+                UUID userId = UUID.randomUUID();
+
+                Project project1 = new Project("Sales", "Sales project", creator);
+                Project project2 = new Project("CRM", "CRM project", creator);
+                Project project3 = new Project("Development", "Development project",
+                                creator);
+
+                List<ProjectMembership> memberships = List.of(
+                                new ProjectMembership(creator, project1,
+                                                ProjectRole.OWNER),
+                                new ProjectMembership(creator, project2,
+                                                ProjectRole.ADMIN),
+                                new ProjectMembership(creator, project3,
+                                                ProjectRole.MEMBER));
+
+                when(projectMembershipRepository.findByUser_UserId(userId))
+                                .thenReturn(memberships);
+
+                List<Project> result = projectService.getProjectsByUserId(userId);
+
+                assertThat(result).hasSize(3).containsExactly(project1, project2,
+                                project3);
+
+                verify(projectMembershipRepository).findByUser_UserId(userId);
+        }
+
+        @Test
+        void shouldReturnEmptyListWhenUserHasNoProjects() {
+                UUID userId = UUID.randomUUID();
+
+                when(projectMembershipRepository.findByUser_UserId(userId))
+                                .thenReturn(List.of());
+
+                List<Project> result = projectService.getProjectsByUserId(userId);
+
+                assertThat(result).isEmpty();
+        }
+
+        @Test
+        void shouldReturnOnlyProjectsWhereUserIsMember() {
+                UUID userId = UUID.randomUUID();
+
+                Project project1 = new Project("Sales", "Sales project", creator);
+                Project project2 = new Project("CRM", "CRM project", creator);
+                Project unrelatedProject = new Project("Inventory",
+                                "Inventory project", creator);
+
+                when(projectMembershipRepository.findByUser_UserId(userId))
+                                .thenReturn(List.of(new ProjectMembership(creator,
+                                                project1, ProjectRole.MEMBER),
+                                                new ProjectMembership(creator,
+                                                                project2,
+                                                                ProjectRole.ADMIN)));
+
+                List<Project> result = projectService.getProjectsByUserId(userId);
+
+                assertThat(result).containsExactly(project1, project2)
+                                .doesNotContain(unrelatedProject);
+        }
+        // ---- END OF RETRIEVE PROEJCTS BY USERID TESTS ----
 }

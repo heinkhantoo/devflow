@@ -1,8 +1,9 @@
-
 package com.devflow.backend.service.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -102,4 +103,47 @@ class ProjectServiceIntegrationTest {
                                                 .hasMessage("You are not a member of this project");
         }
         // ---- END OF RETRIEVE PROJECT BY ID TESTS ----
+
+        // ---- RETRIEVE PROEJCTS BY USERID TESTS ----
+        @Test
+        void shouldRetrieveAllProjectsForUser() {
+                User owner1 = userRepository.saveAndFlush(
+                                new User("Owner One", "owner1@example.com", "hash"));
+
+                User owner2 = userRepository.saveAndFlush(
+                                new User("Owner Two", "owner2@example.com", "hash"));
+
+                User member = userRepository.saveAndFlush(
+                                new User("Member", "member@example.com", "hash"));
+
+                Project project1 = projectService.createProject("Sales",
+                                "Sales project", owner1.getUserId());
+
+                Project project2 = projectService.createProject("Marketing",
+                                "Marketing project", owner2.getUserId());
+
+                projectMembershipRepository.saveAndFlush(new ProjectMembership(
+                                member, project1, ProjectRole.MEMBER));
+
+                projectMembershipRepository.saveAndFlush(new ProjectMembership(
+                                member, project2, ProjectRole.ADMIN));
+
+                List<Project> result = projectService
+                                .getProjectsByUserId(member.getUserId());
+
+                assertThat(result).extracting(project -> project.getName())
+                                .containsExactlyInAnyOrder("Sales", "Marketing");
+        }
+
+        @Test
+        void shouldReturnEmptyListWhenUserHasNoProjects() {
+                User user = userRepository.saveAndFlush(new User("John Doe",
+                                "john.empty@example.com", "hash"));
+
+                List<Project> result = projectService
+                                .getProjectsByUserId(user.getUserId());
+
+                assertThat(result).isEmpty();
+        }
+        // ---- END OF RETRIEVE PROEJCTS BY USERID TESTS ----
 }
