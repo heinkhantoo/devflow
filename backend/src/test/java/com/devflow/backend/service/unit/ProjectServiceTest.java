@@ -394,4 +394,137 @@ class ProjectServiceTest {
                                                 .hasMessage("Archived projects cannot be updated");
         }
         // ---- END OF PROJECT UPDATE TESTS ----
+
+        // ---- PROJECT ARCHIVE TESTS ----
+        @Test
+        void shouldAllowOwnerToArchiveProject() {
+                UUID projectId = UUID.randomUUID();
+                UUID userId = UUID.randomUUID();
+
+                Project project = new Project("Sales", "Sales project", creator);
+                ProjectMembership membership = new ProjectMembership(creator,
+                                project, ProjectRole.OWNER);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                userId)).thenReturn(Optional
+                                                                .of(membership));
+
+                projectService.archiveProject(projectId, userId);
+
+                assertThat(project.getArchivedAt()).isNotNull();
+        }
+
+        @Test
+        void shouldRejectAdminArchivingProject() {
+                UUID projectId = UUID.randomUUID();
+                UUID userId = UUID.randomUUID();
+
+                Project project = new Project("Sales", "Sales project", creator);
+                ProjectMembership membership = new ProjectMembership(creator,
+                                project, ProjectRole.ADMIN);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                userId)).thenReturn(Optional
+                                                                .of(membership));
+
+                assertThatThrownBy(() -> projectService.archiveProject(projectId,
+                                userId)).isInstanceOf(
+                                                ResourceAccessDeniedException.class)
+                                                .hasMessage("Only the project owner can archive this project");
+
+                assertThat(project.getArchivedAt()).isNull();
+        }
+
+        @Test
+        void shouldRejectMemberArchivingProject() {
+                UUID projectId = UUID.randomUUID();
+                UUID userId = UUID.randomUUID();
+
+                Project project = new Project("Sales", "Sales project", creator);
+                ProjectMembership membership = new ProjectMembership(creator,
+                                project, ProjectRole.MEMBER);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                userId)).thenReturn(Optional
+                                                                .of(membership));
+
+                assertThatThrownBy(() -> projectService.archiveProject(projectId,
+                                userId)).isInstanceOf(
+                                                ResourceAccessDeniedException.class)
+                                                .hasMessage("Only the project owner can archive this project");
+        }
+
+        @Test
+        void shouldRejectNonMemberArchivingProject() {
+                UUID projectId = UUID.randomUUID();
+                UUID userId = UUID.randomUUID();
+
+                Project project = new Project("Sales", "Sales project", creator);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                userId)).thenReturn(
+                                                                Optional.empty());
+
+                assertThatThrownBy(() -> projectService.archiveProject(projectId,
+                                userId)).isInstanceOf(
+                                                ResourceAccessDeniedException.class)
+                                                .hasMessage("You are not a member of this project");
+        }
+
+        @Test
+        void shouldThrowExceptionWhenProjectDoesNotExistForArchiving() {
+                UUID projectId = UUID.randomUUID();
+                UUID userId = UUID.randomUUID();
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.empty());
+
+                assertThatThrownBy(() -> projectService.archiveProject(projectId,
+                                userId)).isInstanceOf(EntityNotFoundException.class)
+                                                .hasMessage("Project not found");
+
+                verifyNoInteractions(projectMembershipRepository);
+        }
+
+        @Test
+        void shouldRejectArchivingAlreadyArchivedProject() {
+                UUID projectId = UUID.randomUUID();
+                UUID userId = UUID.randomUUID();
+
+                Project project = new Project("Sales", "Sales project", creator);
+                project.archive();
+
+                ProjectMembership membership = new ProjectMembership(creator,
+                                project, ProjectRole.OWNER);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                userId)).thenReturn(Optional
+                                                                .of(membership));
+
+                assertThatThrownBy(() -> projectService.archiveProject(projectId,
+                                userId)).isInstanceOf(
+                                                ResourceAccessDeniedException.class)
+                                                .hasMessage("Project is already archived");
+        }
+        // ---- END OF PROEJCT ARCHIE TESTS ----
 }

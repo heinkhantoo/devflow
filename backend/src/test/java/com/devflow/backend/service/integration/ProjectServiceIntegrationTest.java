@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -220,4 +221,93 @@ class ProjectServiceIntegrationTest {
                                                 ResourceAccessDeniedException.class);
         }
         // ---- END OF PROJECT UPDATE TESTS ----
+
+        // ---- PROJECT ARCHIVE TESTS ----
+        @Test
+        void shouldArchiveProjectAsOwner() {
+                User owner = userRepository.saveAndFlush(new User("Owner",
+                                "owner.archive@example.com", "hash"));
+
+                Project project = projectService.createProject("Sales",
+                                "Sales project", owner.getUserId());
+
+                projectService.archiveProject(project.getProjectId(),
+                                owner.getUserId());
+
+                Project archivedProject = projectRepository
+                                .findById(project.getProjectId()).orElseThrow();
+
+                assertThat(archivedProject.getArchivedAt()).isNotNull();
+        }
+
+        @Test
+        void shouldRejectAdminArchivingProject() {
+                User owner = userRepository.saveAndFlush(new User("Owner",
+                                "owner.archive.admin@example.com", "hash"));
+
+                User admin = userRepository.saveAndFlush(new User("Admin",
+                                "admin.archive@example.com", "hash"));
+
+                Project project = projectService.createProject("Sales",
+                                "Sales project", owner.getUserId());
+
+                projectMembershipRepository.saveAndFlush(new ProjectMembership(admin,
+                                project, ProjectRole.ADMIN));
+
+                assertThatThrownBy(() -> projectService.archiveProject(project
+                                .getProjectId(), admin.getUserId())).isInstanceOf(
+                                                ResourceAccessDeniedException.class);
+        }
+
+        @Test
+        void shouldRejectMemberArchivingProject() {
+                User owner = userRepository.saveAndFlush(new User("Owner",
+                                "owner.archive.member@example.com", "hash"));
+
+                User member = userRepository.saveAndFlush(new User("Member",
+                                "member.archive@example.com", "hash"));
+
+                Project project = projectService.createProject("Sales",
+                                "Sales project", owner.getUserId());
+
+                projectMembershipRepository.saveAndFlush(new ProjectMembership(
+                                member, project, ProjectRole.MEMBER));
+
+                assertThatThrownBy(() -> projectService.archiveProject(project
+                                .getProjectId(), member.getUserId())).isInstanceOf(
+                                                ResourceAccessDeniedException.class);
+        }
+
+        @Test
+        void shouldKeepArchivedProjectInDatabase() {
+                User owner = userRepository.saveAndFlush(new User("Owner",
+                                "owner.archive.persist@example.com", "hash"));
+
+                Project project = projectService.createProject("Sales",
+                                "Sales project", owner.getUserId());
+
+                UUID projectId = project.getProjectId();
+
+                projectService.archiveProject(projectId, owner.getUserId());
+
+                assertThat(projectRepository.findById(projectId)).isPresent();
+        }
+
+        @Test
+        void shouldKeepMembershipAfterArchivingProject() {
+                User owner = userRepository.saveAndFlush(new User("Owner",
+                                "owner.archive.membership@example.com", "hash"));
+
+                Project project = projectService.createProject("Sales",
+                                "Sales project", owner.getUserId());
+
+                UUID projectId = project.getProjectId();
+
+                projectService.archiveProject(projectId, owner.getUserId());
+
+                assertThat(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                owner.getUserId())).isPresent();
+        }
+        // ---- END OF PROEJCT ARCHIVE TESTS ----
 }
