@@ -2,6 +2,7 @@
 package com.devflow.backend.service;
 
 import java.util.UUID;
+import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,49 +21,61 @@ import com.devflow.backend.exception.ResourceAccessDeniedException;
 @Service
 public class ProjectService {
 
-    private final ProjectRepository projectRepository;
-    private final ProjectMembershipRepository projectMembershipRepository;
-    private final UserRepository userRepository;
+        private final ProjectRepository projectRepository;
+        private final ProjectMembershipRepository projectMembershipRepository;
+        private final UserRepository userRepository;
 
-    public ProjectService(ProjectRepository projectRepository,
-            ProjectMembershipRepository projectMembershipRepository,
-            UserRepository userRepository) {
-        this.projectRepository = projectRepository;
-        this.projectMembershipRepository = projectMembershipRepository;
-        this.userRepository = userRepository;
-    }
+        public ProjectService(ProjectRepository projectRepository,
+                        ProjectMembershipRepository projectMembershipRepository,
+                        UserRepository userRepository) {
+                this.projectRepository = projectRepository;
+                this.projectMembershipRepository = projectMembershipRepository;
+                this.userRepository = userRepository;
+        }
 
-    // ---- PROJECT CREATION ----
-    @Transactional
-    public Project createProject(String name, String description, UUID creatorId) {
+        // ---- PROJECT CREATION ----
+        @Transactional
+        public Project createProject(String name, String description,
+                        UUID creatorId) {
 
-        User creator = userRepository.findById(creatorId)
-                .orElseThrow(() -> new EntityNotFoundException("Creator not found"));
+                User creator = userRepository.findById(creatorId)
+                                .orElseThrow(() -> new EntityNotFoundException(
+                                                "Creator not found"));
 
-        Project project = new Project(name, description, creator);
+                Project project = new Project(name, description, creator);
 
-        Project savedProject = projectRepository.save(project);
+                Project savedProject = projectRepository.save(project);
 
-        ProjectMembership ownerMembership = new ProjectMembership(creator,
-                savedProject, ProjectRole.OWNER);
+                ProjectMembership ownerMembership = new ProjectMembership(creator,
+                                savedProject, ProjectRole.OWNER);
 
-        projectMembershipRepository.save(ownerMembership);
+                projectMembershipRepository.save(ownerMembership);
 
-        return savedProject;
-    }
+                return savedProject;
+        }
 
-    // ---- PROEJCT RETRIEVAL ----
-    @Transactional(readOnly = true)
-    public Project getProjectById(UUID projectId, UUID userId) {
+        // ---- PROEJCT RETRIEVAL ----
+        @Transactional(readOnly = true)
+        public Project getProjectById(UUID projectId, UUID userId) {
 
-        Project project = projectRepository.findById(projectId)
-                .orElseThrow(() -> new EntityNotFoundException("Project not found"));
+                Project project = projectRepository.findById(projectId)
+                                .orElseThrow(() -> new EntityNotFoundException(
+                                                "Project not found"));
 
-        projectMembershipRepository
-                .findByProject_ProjectIdAndUser_UserId(projectId, userId)
-                .orElseThrow(() -> new ResourceAccessDeniedException(
-                        "You are not a member of this project"));
+                projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                userId)
+                                .orElseThrow(() -> new ResourceAccessDeniedException(
+                                                "You are not a member of this project"));
 
-        return project;
-    }
+                return project;
+        }
+
+        @Transactional(readOnly = true)
+        public List<Project> getProjectsByUserId(UUID userId) {
+
+                return projectMembershipRepository.findByUser_UserId(userId).stream()
+                                .map(membership -> membership.getProject()).toList();
+
+        }
 }
