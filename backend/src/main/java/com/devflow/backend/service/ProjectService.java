@@ -78,4 +78,35 @@ public class ProjectService {
                                 .map(membership -> membership.getProject()).toList();
 
         }
+
+        // ---- PROEJCT UPDATE ----
+        @Transactional
+        public Project updateProject(UUID projectId, UUID userId, String name,
+                        String description) {
+
+                Project project = projectRepository.findById(projectId)
+                                .orElseThrow(() -> new EntityNotFoundException(
+                                                "Project not found"));
+
+                ProjectMembership membership = projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                userId)
+                                .orElseThrow(() -> new ResourceAccessDeniedException(
+                                                "You are not a member of this project"));
+
+                if (membership.getRole() != ProjectRole.OWNER
+                                && membership.getRole() != ProjectRole.ADMIN) {
+                        throw new ResourceAccessDeniedException(
+                                        "You do not have permission to update this project");
+                }
+
+                if (project.getArchivedAt() != null) {
+                        throw new ResourceAccessDeniedException(
+                                        "Archived projects cannot be updated");
+                }
+
+                project.updateDetails(name, description);
+
+                return project;
+        }
 }

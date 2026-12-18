@@ -86,6 +86,11 @@ public class Project {
         this.description = description;
     }
 
+    public void updateDetails(String name, String description) {
+        this.name = name;
+        this.description = description;
+    }
+
     public void archive() {
         if (this.archivedAt == null) {
             this.archivedAt = Instant.now();
