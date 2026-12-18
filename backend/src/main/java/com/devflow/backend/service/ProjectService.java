@@ -109,4 +109,31 @@ public class ProjectService {
 
                 return project;
         }
+
+        // ---- PROJECT ARCHIVE ----
+        @Transactional
+        public void archiveProject(UUID projectId, UUID userId) {
+
+                Project project = projectRepository.findById(projectId)
+                                .orElseThrow(() -> new EntityNotFoundException(
+                                                "Project not found"));
+
+                ProjectMembership membership = projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                userId)
+                                .orElseThrow(() -> new ResourceAccessDeniedException(
+                                                "You are not a member of this project"));
+
+                if (membership.getRole() != ProjectRole.OWNER) {
+                        throw new ResourceAccessDeniedException(
+                                        "Only the project owner can archive this project");
+                }
+
+                if (project.getArchivedAt() != null) {
+                        throw new ResourceAccessDeniedException(
+                                        "Project is already archived");
+                }
+
+                project.archive();
+        }
 }
