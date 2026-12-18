@@ -213,7 +213,7 @@ class ProjectServiceTest {
                 when(projectMembershipRepository.findByUser_UserId(userId))
                                 .thenReturn(memberships);
 
-                List<Project> result = projectService.getProjectsByUserId(userId);
+                List<Project> result = projectService.getUserProjects(userId);
 
                 assertThat(result).hasSize(3).containsExactly(project1, project2,
                                 project3);
@@ -228,7 +228,7 @@ class ProjectServiceTest {
                 when(projectMembershipRepository.findByUser_UserId(userId))
                                 .thenReturn(List.of());
 
-                List<Project> result = projectService.getProjectsByUserId(userId);
+                List<Project> result = projectService.getUserProjects(userId);
 
                 assertThat(result).isEmpty();
         }
@@ -249,7 +249,7 @@ class ProjectServiceTest {
                                                                 project2,
                                                                 ProjectRole.ADMIN)));
 
-                List<Project> result = projectService.getProjectsByUserId(userId);
+                List<Project> result = projectService.getUserProjects(userId);
 
                 assertThat(result).containsExactly(project1, project2)
                                 .doesNotContain(unrelatedProject);

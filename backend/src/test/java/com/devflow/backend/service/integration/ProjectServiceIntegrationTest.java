@@ -129,7 +129,7 @@ class ProjectServiceIntegrationTest {
                                 member, project2, ProjectRole.ADMIN));
 
                 List<Project> result = projectService
-                                .getProjectsByUserId(member.getUserId());
+                                .getUserProjects(member.getUserId());
 
                 assertThat(result).extracting(project -> project.getName())
                                 .containsExactlyInAnyOrder("Sales", "Marketing");
@@ -141,7 +141,7 @@ class ProjectServiceIntegrationTest {
                                 "john.empty@example.com", "hash"));
 
                 List<Project> result = projectService
-                                .getProjectsByUserId(user.getUserId());
+                                .getUserProjects(user.getUserId());
 
                 assertThat(result).isEmpty();
         }

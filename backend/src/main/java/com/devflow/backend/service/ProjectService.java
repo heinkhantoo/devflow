@@ -72,7 +72,7 @@ public class ProjectService {
         }
 
         @Transactional(readOnly = true)
-        public List<Project> getProjectsByUserId(UUID userId) {
+        public List<Project> getUserProjects(UUID userId) {
 
                 return projectMembershipRepository.findByUser_UserId(userId).stream()
                                 .map(membership -> membership.getProject()).toList();
