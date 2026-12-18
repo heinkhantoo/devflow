@@ -255,4 +255,143 @@ class ProjectServiceTest {
                                 .doesNotContain(unrelatedProject);
         }
         // ---- END OF RETRIEVE PROEJCTS BY USERID TESTS ----
+
+        // ---- PROJECT UPDATE TESTS ----
+        @Test
+        void shouldAllowOwnerToUpdateProject() {
+                UUID projectId = UUID.randomUUID();
+                UUID userId = UUID.randomUUID();
+
+                Project project = new Project("Old name", "Old description",
+                                creator);
+                ProjectMembership membership = new ProjectMembership(creator,
+                                project, ProjectRole.OWNER);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                userId)).thenReturn(Optional
+                                                                .of(membership));
+
+                Project result = projectService.updateProject(projectId, userId,
+                                "New name", "New description");
+
+                assertThat(result.getName()).isEqualTo("New name");
+                assertThat(result.getDescription()).isEqualTo("New description");
+        }
+
+        @Test
+        void shouldAllowAdminToUpdateProject() {
+                UUID projectId = UUID.randomUUID();
+                UUID userId = UUID.randomUUID();
+
+                Project project = new Project("Old name", "Old description",
+                                creator);
+                ProjectMembership membership = new ProjectMembership(creator,
+                                project, ProjectRole.ADMIN);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                userId)).thenReturn(Optional
+                                                                .of(membership));
+
+                Project result = projectService.updateProject(projectId, userId,
+                                "Updated name", "Updated description");
+
+                assertThat(result.getName()).isEqualTo("Updated name");
+                assertThat(result.getDescription()).isEqualTo("Updated description");
+        }
+
+        @Test
+        void shouldRejectMemberUpdatingProject() {
+                UUID projectId = UUID.randomUUID();
+                UUID userId = UUID.randomUUID();
+
+                Project project = new Project("Sales", "Sales project", creator);
+                ProjectMembership membership = new ProjectMembership(creator,
+                                project, ProjectRole.MEMBER);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                userId)).thenReturn(Optional
+                                                                .of(membership));
+
+                assertThatThrownBy(() -> projectService.updateProject(projectId,
+                                userId, "New name", "New description")).isInstanceOf(
+                                                ResourceAccessDeniedException.class)
+                                                .hasMessage("You do not have permission to update this project");
+
+                assertThat(project.getName()).isEqualTo("Sales");
+        }
+
+        @Test
+        void shouldThrowExceptionWhenProjectUpdatedDoesNotExist() {
+                UUID projectId = UUID.randomUUID();
+                UUID userId = UUID.randomUUID();
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.empty());
+
+                assertThatThrownBy(() -> projectService.updateProject(projectId,
+                                userId, "New name", "New description")).isInstanceOf(
+                                                EntityNotFoundException.class)
+                                                .hasMessage("Project not found");
+
+                verifyNoInteractions(projectMembershipRepository);
+        }
+
+        @Test
+        void shouldRejectNonMemberUpdatingProject() {
+                UUID projectId = UUID.randomUUID();
+                UUID userId = UUID.randomUUID();
+
+                Project project = new Project("Sales", "Sales project", creator);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                userId)).thenReturn(
+                                                                Optional.empty());
+
+                assertThatThrownBy(() -> projectService.updateProject(projectId,
+                                userId, "New name", "New description")).isInstanceOf(
+                                                ResourceAccessDeniedException.class)
+                                                .hasMessage("You are not a member of this project");
+        }
+
+        @Test
+        void shouldRejectUpdatingArchivedProject() {
+                UUID projectId = UUID.randomUUID();
+                UUID userId = UUID.randomUUID();
+
+                Project project = new Project("Sales", "Sales project", creator);
+                project.archive();
+
+                ProjectMembership membership = new ProjectMembership(creator,
+                                project, ProjectRole.OWNER);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                userId)).thenReturn(Optional
+                                                                .of(membership));
+
+                assertThatThrownBy(() -> projectService.updateProject(projectId,
+                                userId, "New name", "New description")).isInstanceOf(
+                                                ResourceAccessDeniedException.class)
+                                                .hasMessage("Archived projects cannot be updated");
+        }
+        // ---- END OF PROJECT UPDATE TESTS ----
 }

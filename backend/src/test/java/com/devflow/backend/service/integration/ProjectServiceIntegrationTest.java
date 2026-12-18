@@ -146,4 +146,78 @@ class ProjectServiceIntegrationTest {
                 assertThat(result).isEmpty();
         }
         // ---- END OF RETRIEVE PROEJCTS BY USERID TESTS ----
+
+        // ---- PROJECT UPDATE TESTS ----
+        @Test
+        void shouldUpdateProjectAsOwner() {
+                User owner = userRepository.saveAndFlush(new User("Owner",
+                                "owner.update@example.com", "hash"));
+
+                Project project = projectService.createProject("Old name",
+                                "Old description", owner.getUserId());
+
+                Project result = projectService.updateProject(project.getProjectId(),
+                                owner.getUserId(), "New name", "New description");
+
+                assertThat(result.getName()).isEqualTo("New name");
+                assertThat(result.getDescription()).isEqualTo("New description");
+        }
+
+        @Test
+        void shouldUpdateProjectAsAdmin() {
+                User owner = userRepository.saveAndFlush(new User("Owner",
+                                "owner.admin@example.com", "hash"));
+
+                User admin = userRepository.saveAndFlush(new User("Admin",
+                                "admin.update@example.com", "hash"));
+
+                Project project = projectService.createProject("Old name",
+                                "Old description", owner.getUserId());
+
+                projectMembershipRepository.saveAndFlush(new ProjectMembership(admin,
+                                project, ProjectRole.ADMIN));
+
+                Project result = projectService.updateProject(project.getProjectId(),
+                                admin.getUserId(), "Updated by admin",
+                                "Updated description");
+
+                assertThat(result.getName()).isEqualTo("Updated by admin");
+        }
+
+        @Test
+        void shouldRejectProjectUpdateByMember() {
+                User owner = userRepository.saveAndFlush(new User("Owner",
+                                "owner.member@example.com", "hash"));
+
+                User member = userRepository.saveAndFlush(new User("Member",
+                                "member.update@example.com", "hash"));
+
+                Project project = projectService.createProject("Sales",
+                                "Sales project", owner.getUserId());
+
+                projectMembershipRepository.saveAndFlush(new ProjectMembership(
+                                member, project, ProjectRole.MEMBER));
+
+                assertThatThrownBy(() -> projectService.updateProject(
+                                project.getProjectId(), member.getUserId(),
+                                "Changed name", "Changed description")).isInstanceOf(
+                                                ResourceAccessDeniedException.class);
+        }
+
+        @Test
+        void shouldRejectUpdatingArchivedProject() {
+                User owner = userRepository.saveAndFlush(new User("Owner",
+                                "owner.archived@example.com", "hash"));
+
+                Project project = projectService.createProject("Sales",
+                                "Sales project", owner.getUserId());
+
+                project.archive();
+
+                assertThatThrownBy(() -> projectService.updateProject(
+                                project.getProjectId(), owner.getUserId(),
+                                "New name", "New description")).isInstanceOf(
+                                                ResourceAccessDeniedException.class);
+        }
+        // ---- END OF PROJECT UPDATE TESTS ----
 }
