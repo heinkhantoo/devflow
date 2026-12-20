@@ -1,0 +1,88 @@
+package com.devflow.backend.service;
+
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+
+import com.devflow.backend.entity.Project;
+import com.devflow.backend.entity.ProjectMembership;
+import com.devflow.backend.entity.User;
+import com.devflow.backend.enums.ProjectRole;
+import com.devflow.backend.exception.ResourceAccessDeniedException;
+import com.devflow.backend.repository.ProjectMembershipRepository;
+import com.devflow.backend.repository.ProjectRepository;
+import com.devflow.backend.repository.UserRepository;
+
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.transaction.Transactional;
+
+@Service
+public class ProjectMembershipService {
+
+    private final ProjectMembershipRepository projectMembershipRepository;
+    private final UserRepository userRepository;
+    private final ProjectRepository projectRepository;
+
+    public ProjectMembershipService(
+            ProjectMembershipRepository projectMembershipRepository,
+            ProjectRepository projectRepository, UserRepository userRepository) {
+        this.projectMembershipRepository = projectMembershipRepository;
+        this.projectRepository = projectRepository;
+        this.userRepository = userRepository;
+    }
+
+    // ---- MEMBER ADDITION ----
+    @Transactional
+    public ProjectMembership addUserToProject(UUID actorId, UUID userId,
+            UUID projectId, ProjectRole role) {
+        if (role == null) {
+            throw new IllegalArgumentException("Project role cannot be null");
+        }
+
+        if (role == ProjectRole.OWNER) {
+            throw new ResourceAccessDeniedException(
+                    "A new member cannot be assigned the OWNER role");
+        }
+
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new EntityNotFoundException("Project not found"));
+
+        ProjectMembership actorMembership = projectMembershipRepository
+                .findByProject_ProjectIdAndUser_UserId(projectId, actorId)
+                .orElseThrow(() -> new ResourceAccessDeniedException(
+                        "You are not a member of this project"));
+
+        if (actorMembership.getRole() != ProjectRole.OWNER
+                && actorMembership.getRole() != ProjectRole.ADMIN) {
+            throw new ResourceAccessDeniedException(
+                    "Only project owners and admins can add members");
+        }
+
+        if (project.getArchivedAt() != null) {
+            throw new ResourceAccessDeniedException(
+                    "Cannot add members to an archived project");
+        }
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new EntityNotFoundException("User not found"));
+
+        if (!user.isActive()) {
+            throw new ResourceAccessDeniedException(
+                    "Cannot add an inactive user to the project");
+        }
+
+        boolean alreadyMember = projectMembershipRepository
+                .findByProject_ProjectIdAndUser_UserId(projectId, userId)
+                .isPresent();
+
+        if (alreadyMember) {
+            throw new ResourceAccessDeniedException(
+                    "User is already a member of this project");
+        }
+
+        ProjectMembership membership = new ProjectMembership(user, project, role);
+
+        return projectMembershipRepository.save(membership);
+    }
+
+}
