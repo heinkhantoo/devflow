@@ -45,23 +45,27 @@ class ProjectMembershipServiceTest {
         private User owner;
         private User admin;
         private User candidate;
+        private User member;
         private Project project;
 
         private UUID projectId;
         private UUID ownerId;
         private UUID adminId;
+        private UUID memberId;
         private UUID candidateId;
 
         @BeforeEach
         void setUp() {
                 ownerId = UUID.randomUUID();
                 adminId = UUID.randomUUID();
+                memberId = UUID.randomUUID();
                 candidateId = UUID.randomUUID();
                 projectId = UUID.randomUUID();
 
                 owner = new User("Owner", "owner@test.com", "hash");
                 admin = new User("Admin", "admin@test.com", "hash");
                 candidate = new User("Candidate", "candidate@test.com", "hash");
+                member = new User("Member", "member@test.com", "hash");
 
                 project = new Project("DevFlow", "Project management", owner);
         }
@@ -210,4 +214,117 @@ class ProjectMembershipServiceTest {
 
                 verify(projectMembershipRepository, never()).save(any());
         }
+        // ---- END OF MEMBERSHIP CREATION TESTS ----
+
+        // ---- CHANGE MEMBER'S ROLE TESTS ----
+        @Test
+        void shouldAllowOwnerToPromoteMemberToAdmin() {
+                ProjectMembership ownerMembership = new ProjectMembership(owner,
+                                project, ProjectRole.OWNER);
+
+                ProjectMembership targetMembership = new ProjectMembership(member,
+                                project, ProjectRole.MEMBER);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                ownerId)).thenReturn(Optional.of(
+                                                                ownerMembership));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                memberId)).thenReturn(Optional.of(
+                                                                targetMembership));
+
+                ProjectMembership result = projectMembershipService.changeMemberRole(
+                                ownerId, memberId, projectId, ProjectRole.ADMIN);
+
+                assertThat(result.getRole()).isEqualTo(ProjectRole.ADMIN);
+        }
+
+        @Test
+        void shouldAllowOwnerToDemoteAdminToMember() {
+                ProjectMembership ownerMembership = new ProjectMembership(owner,
+                                project, ProjectRole.OWNER);
+
+                ProjectMembership targetMembership = new ProjectMembership(admin,
+                                project, ProjectRole.ADMIN);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                ownerId)).thenReturn(Optional.of(
+                                                                ownerMembership));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                adminId)).thenReturn(Optional.of(
+                                                                targetMembership));
+
+                ProjectMembership result = projectMembershipService.changeMemberRole(
+                                ownerId, adminId, projectId, ProjectRole.MEMBER);
+
+                assertThat(result.getRole()).isEqualTo(ProjectRole.MEMBER);
+        }
+
+        @Test
+        void shouldRejectAdminChangingAnotherAdminRole() {
+                ProjectMembership actorMembership = new ProjectMembership(admin,
+                                project, ProjectRole.ADMIN);
+
+                ProjectMembership targetMembership = new ProjectMembership(owner,
+                                project, ProjectRole.ADMIN);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                adminId)).thenReturn(Optional.of(
+                                                                actorMembership));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                ownerId)).thenReturn(Optional.of(
+                                                                targetMembership));
+
+                assertThatThrownBy(() -> projectMembershipService.changeMemberRole(
+                                adminId, ownerId, projectId, ProjectRole.MEMBER))
+                                                .isInstanceOf(ResourceAccessDeniedException.class)
+                                                .hasMessageContaining(
+                                                                "another admin");
+        }
+
+        @Test
+        void shouldRejectChangingOwnRole() {
+                ProjectMembership ownerMembership = new ProjectMembership(owner,
+                                project, ProjectRole.OWNER);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                ownerId)).thenReturn(Optional.of(
+                                                                ownerMembership));
+
+                assertThatThrownBy(() -> projectMembershipService.changeMemberRole(
+                                ownerId, ownerId, projectId, ProjectRole.ADMIN))
+                                                .isInstanceOf(ResourceAccessDeniedException.class)
+                                                .hasMessageContaining("own role");
+        }
+
+        @Test
+        void shouldRejectAssigningOwnerRole() {
+                assertThatThrownBy(() -> projectMembershipService.changeMemberRole(
+                                ownerId, memberId, projectId, ProjectRole.OWNER))
+                                                .isInstanceOf(ResourceAccessDeniedException.class);
+
+                verifyNoInteractions(projectRepository, projectMembershipRepository);
+        }
+        // ---- END OF CHANGE MEMBER'S ROLE TESTS ----
 }
