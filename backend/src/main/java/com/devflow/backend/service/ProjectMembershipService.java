@@ -19,70 +19,140 @@ import jakarta.transaction.Transactional;
 @Service
 public class ProjectMembershipService {
 
-    private final ProjectMembershipRepository projectMembershipRepository;
-    private final UserRepository userRepository;
-    private final ProjectRepository projectRepository;
+        private final ProjectMembershipRepository projectMembershipRepository;
+        private final UserRepository userRepository;
+        private final ProjectRepository projectRepository;
 
-    public ProjectMembershipService(
-            ProjectMembershipRepository projectMembershipRepository,
-            ProjectRepository projectRepository, UserRepository userRepository) {
-        this.projectMembershipRepository = projectMembershipRepository;
-        this.projectRepository = projectRepository;
-        this.userRepository = userRepository;
-    }
-
-    // ---- MEMBER ADDITION ----
-    @Transactional
-    public ProjectMembership addUserToProject(UUID actorId, UUID userId,
-            UUID projectId, ProjectRole role) {
-        if (role == null) {
-            throw new IllegalArgumentException("Project role cannot be null");
+        public ProjectMembershipService(
+                        ProjectMembershipRepository projectMembershipRepository,
+                        ProjectRepository projectRepository,
+                        UserRepository userRepository) {
+                this.projectMembershipRepository = projectMembershipRepository;
+                this.projectRepository = projectRepository;
+                this.userRepository = userRepository;
         }
 
-        if (role == ProjectRole.OWNER) {
-            throw new ResourceAccessDeniedException(
-                    "A new member cannot be assigned the OWNER role");
+        // ---- MEMBER ADDITION ----
+        @Transactional
+        public ProjectMembership addUserToProject(UUID actorId, UUID userId,
+                        UUID projectId, ProjectRole role) {
+                if (role == null) {
+                        throw new IllegalArgumentException(
+                                        "Project role cannot be null");
+                }
+
+                if (role == ProjectRole.OWNER) {
+                        throw new ResourceAccessDeniedException(
+                                        "A new member cannot be assigned the OWNER role");
+                }
+
+                Project project = projectRepository.findById(projectId)
+                                .orElseThrow(() -> new EntityNotFoundException(
+                                                "Project not found"));
+
+                ProjectMembership actorMembership = projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                actorId)
+                                .orElseThrow(() -> new ResourceAccessDeniedException(
+                                                "You are not a member of this project"));
+
+                if (actorMembership.getRole() != ProjectRole.OWNER
+                                && actorMembership.getRole() != ProjectRole.ADMIN) {
+                        throw new ResourceAccessDeniedException(
+                                        "Only project owners and admins can add members");
+                }
+
+                if (project.getArchivedAt() != null) {
+                        throw new ResourceAccessDeniedException(
+                                        "Cannot add members to an archived project");
+                }
+
+                User user = userRepository.findById(userId).orElseThrow(
+                                () -> new EntityNotFoundException("User not found"));
+
+                if (!user.isActive()) {
+                        throw new ResourceAccessDeniedException(
+                                        "Cannot add an inactive user to the project");
+                }
+
+                boolean alreadyMember = projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                userId)
+                                .isPresent();
+
+                if (alreadyMember) {
+                        throw new ResourceAccessDeniedException(
+                                        "User is already a member of this project");
+                }
+
+                ProjectMembership membership = new ProjectMembership(user, project,
+                                role);
+
+                return projectMembershipRepository.save(membership);
         }
 
-        Project project = projectRepository.findById(projectId)
-                .orElseThrow(() -> new EntityNotFoundException("Project not found"));
+        // ---- CHANGE MEMBER ROLE ----
+        @Transactional
+        public ProjectMembership changeMemberRole(UUID actorId, UUID userId,
+                        UUID projectId, ProjectRole role) {
 
-        ProjectMembership actorMembership = projectMembershipRepository
-                .findByProject_ProjectIdAndUser_UserId(projectId, actorId)
-                .orElseThrow(() -> new ResourceAccessDeniedException(
-                        "You are not a member of this project"));
+                if (role == null) {
+                        throw new IllegalArgumentException(
+                                        "Project role cannot be null");
+                }
 
-        if (actorMembership.getRole() != ProjectRole.OWNER
-                && actorMembership.getRole() != ProjectRole.ADMIN) {
-            throw new ResourceAccessDeniedException(
-                    "Only project owners and admins can add members");
+                if (role == ProjectRole.OWNER) {
+                        throw new ResourceAccessDeniedException(
+                                        "Use ownership transfer to change project owner");
+                }
+
+                Project project = projectRepository.findById(projectId)
+                                .orElseThrow(() -> new EntityNotFoundException(
+                                                "Project not found"));
+
+                ProjectMembership actorMembership = projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                actorId)
+                                .orElseThrow(() -> new ResourceAccessDeniedException(
+                                                "You are not a member of this project"));
+
+                if (actorMembership.getRole() != ProjectRole.OWNER
+                                && actorMembership.getRole() != ProjectRole.ADMIN) {
+                        throw new ResourceAccessDeniedException(
+                                        "Only project owners and admins can change member roles");
+                }
+
+                if (project.getArchivedAt() != null) {
+                        throw new ResourceAccessDeniedException(
+                                        "Cannot change roles in an archived project");
+                }
+
+                if (actorId.equals(userId)) {
+                        throw new ResourceAccessDeniedException(
+                                        "You cannot change your own role");
+                }
+
+                ProjectMembership userMembership = projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                userId)
+                                .orElseThrow(() -> new ResourceAccessDeniedException(
+                                                "User is not a member of this project"));
+
+                if (userMembership.getRole() == role) {
+                        throw new IllegalArgumentException(
+                                        "User already has this role");
+                }
+
+                // Admin cannot change another admin's role
+                if (actorMembership.getRole() == ProjectRole.ADMIN
+                                && userMembership.getRole() == ProjectRole.ADMIN) {
+                        throw new ResourceAccessDeniedException(
+                                        "Admins cannot change another admin's role");
+                }
+
+                userMembership.changeRole(role);
+
+                return userMembership;
         }
-
-        if (project.getArchivedAt() != null) {
-            throw new ResourceAccessDeniedException(
-                    "Cannot add members to an archived project");
-        }
-
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new EntityNotFoundException("User not found"));
-
-        if (!user.isActive()) {
-            throw new ResourceAccessDeniedException(
-                    "Cannot add an inactive user to the project");
-        }
-
-        boolean alreadyMember = projectMembershipRepository
-                .findByProject_ProjectIdAndUser_UserId(projectId, userId)
-                .isPresent();
-
-        if (alreadyMember) {
-            throw new ResourceAccessDeniedException(
-                    "User is already a member of this project");
-        }
-
-        ProjectMembership membership = new ProjectMembership(user, project, role);
-
-        return projectMembershipRepository.save(membership);
-    }
 
 }
