@@ -155,4 +155,57 @@ public class ProjectMembershipService {
                 return userMembership;
         }
 
+        // ---- REMOVE MEMBER FROM PROJECT ----
+        @Transactional
+        public void removeMemberFromProject(UUID actorId, UUID userId,
+                        UUID projectId) {
+
+                Project project = projectRepository.findById(projectId)
+                                .orElseThrow(() -> new EntityNotFoundException(
+                                                "Project not found"));
+
+                ProjectMembership actorMembership = projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                actorId)
+                                .orElseThrow(() -> new ResourceAccessDeniedException(
+                                                "You are not a member of this project"));
+
+                if (actorMembership.getRole() != ProjectRole.OWNER
+                                && actorMembership.getRole() != ProjectRole.ADMIN) {
+                        throw new ResourceAccessDeniedException(
+                                        "Only project owners and admins can remove members");
+                }
+
+                if (project.getArchivedAt() != null) {
+                        throw new ResourceAccessDeniedException(
+                                        "Cannot remove members from an archived project");
+                }
+
+                if (actorId.equals(userId)) {
+                        throw new ResourceAccessDeniedException(
+                                        "You cannot remove yourself from the project");
+                }
+
+                ProjectMembership targetMembership = projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                userId)
+                                .orElseThrow(() -> new ResourceAccessDeniedException(
+                                                "User is not a member of this project"));
+
+                // Prevent removing the owner
+                if (targetMembership.getRole() == ProjectRole.OWNER) {
+                        throw new ResourceAccessDeniedException(
+                                        "The project owner cannot be removed");
+                }
+
+                // Admin cannot remove another admin
+                if (actorMembership.getRole() == ProjectRole.ADMIN
+                                && targetMembership.getRole() == ProjectRole.ADMIN) {
+                        throw new ResourceAccessDeniedException(
+                                        "Admins cannot remove another admin");
+                }
+
+                projectMembershipRepository.delete(targetMembership);
+        }
+
 }
