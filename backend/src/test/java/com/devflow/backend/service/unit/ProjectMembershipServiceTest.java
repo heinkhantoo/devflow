@@ -327,4 +327,169 @@ class ProjectMembershipServiceTest {
                 verifyNoInteractions(projectRepository, projectMembershipRepository);
         }
         // ---- END OF CHANGE MEMBER'S ROLE TESTS ----
+
+        // ---- REMOVE MEMBER FROM PROJECT TESTS ----
+        @Test
+        void shouldAllowOwnerToRemoveMember() {
+                ProjectMembership ownerMembership = new ProjectMembership(owner,
+                                project, ProjectRole.OWNER);
+
+                ProjectMembership targetMembership = new ProjectMembership(member,
+                                project, ProjectRole.MEMBER);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                ownerId)).thenReturn(Optional.of(
+                                                                ownerMembership));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                memberId)).thenReturn(Optional.of(
+                                                                targetMembership));
+
+                projectMembershipService.removeMemberFromProject(ownerId, memberId,
+                                projectId);
+
+                verify(projectMembershipRepository).delete(targetMembership);
+        }
+
+        @Test
+        void shouldAllowAdminToRemoveMember() {
+                ProjectMembership adminMembership = new ProjectMembership(admin,
+                                project, ProjectRole.ADMIN);
+
+                ProjectMembership targetMembership = new ProjectMembership(member,
+                                project, ProjectRole.MEMBER);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                adminId)).thenReturn(Optional.of(
+                                                                adminMembership));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                memberId)).thenReturn(Optional.of(
+                                                                targetMembership));
+
+                projectMembershipService.removeMemberFromProject(adminId, memberId,
+                                projectId);
+
+                verify(projectMembershipRepository).delete(targetMembership);
+        }
+
+        @Test
+        void shouldRejectMemberTryingToRemoveAnotherMember() {
+                ProjectMembership actorMembership = new ProjectMembership(member,
+                                project, ProjectRole.MEMBER);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                memberId)).thenReturn(Optional.of(
+                                                                actorMembership));
+
+                assertThatThrownBy(() -> projectMembershipService
+                                .removeMemberFromProject(memberId, adminId,
+                                                projectId)).isInstanceOf(
+                                                                ResourceAccessDeniedException.class)
+                                                                .hasMessageContaining(
+                                                                                "Only project owners and admins");
+
+                verify(projectMembershipRepository, never()).delete(any());
+        }
+
+        @Test
+        void shouldRejectAdminRemovingAnotherAdmin() {
+                ProjectMembership actorMembership = new ProjectMembership(admin,
+                                project, ProjectRole.ADMIN);
+
+                ProjectMembership targetMembership = new ProjectMembership(owner,
+                                project, ProjectRole.ADMIN);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                adminId)).thenReturn(Optional.of(
+                                                                actorMembership));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                ownerId)).thenReturn(Optional.of(
+                                                                targetMembership));
+
+                assertThatThrownBy(() -> projectMembershipService
+                                .removeMemberFromProject(adminId, ownerId,
+                                                projectId)).isInstanceOf(
+                                                                ResourceAccessDeniedException.class)
+                                                                .hasMessageContaining(
+                                                                                "another admin");
+
+                verify(projectMembershipRepository, never()).delete(any());
+        }
+
+        @Test
+        void shouldRejectRemovingProjectOwner() {
+                ProjectMembership actorMembership = new ProjectMembership(admin,
+                                project, ProjectRole.ADMIN);
+
+                ProjectMembership targetMembership = new ProjectMembership(owner,
+                                project, ProjectRole.OWNER);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                adminId)).thenReturn(Optional.of(
+                                                                actorMembership));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                ownerId)).thenReturn(Optional.of(
+                                                                targetMembership));
+
+                assertThatThrownBy(() -> projectMembershipService
+                                .removeMemberFromProject(adminId, ownerId,
+                                                projectId)).isInstanceOf(
+                                                                ResourceAccessDeniedException.class)
+                                                                .hasMessageContaining(
+                                                                                "owner");
+
+                verify(projectMembershipRepository, never()).delete(any());
+        }
+
+        @Test
+        void shouldRejectSelfRemoval() {
+                ProjectMembership ownerMembership = new ProjectMembership(owner,
+                                project, ProjectRole.OWNER);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                ownerId)).thenReturn(Optional.of(
+                                                                ownerMembership));
+
+                assertThatThrownBy(() -> projectMembershipService
+                                .removeMemberFromProject(ownerId, ownerId,
+                                                projectId)).isInstanceOf(
+                                                                ResourceAccessDeniedException.class)
+                                                                .hasMessageContaining(
+                                                                                "yourself");
+
+                verify(projectMembershipRepository, never()).delete(any());
+        }
+        // ---- END OF REMOVE MEMBER FROM PROJECT TESTS ----
+
 }
