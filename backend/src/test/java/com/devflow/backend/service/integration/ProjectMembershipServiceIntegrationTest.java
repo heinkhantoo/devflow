@@ -252,4 +252,54 @@ public class ProjectMembershipServiceIntegrationTest {
         }
         // ---- END OF REMOVE MEMBER FROM PROEJCT TESTS ----
 
+        // ---- TRANSFER OWNERSHIP TESTS ----
+        @Test
+        void shouldPersistOwnershipTransfer() {
+                User owner = userRepository
+                                .save(new User("Owner", "owner@test.com", "hash"));
+
+                User newOwner = userRepository.save(
+                                new User("New Owner", "newowner@test.com", "hash"));
+
+                Project project = projectRepository.save(
+                                new Project("Test project", "Description", owner));
+
+                projectMembershipRepository.save(new ProjectMembership(owner,
+                                project, ProjectRole.OWNER));
+
+                projectMembershipRepository.save(new ProjectMembership(newOwner,
+                                project, ProjectRole.MEMBER));
+
+                projectMembershipService.transferOwnership(owner.getUserId(),
+                                newOwner.getUserId(), project.getProjectId());
+
+                entityManager.flush();
+                entityManager.clear();
+
+                Project updatedProject = projectRepository
+                                .findById(project.getProjectId()).orElseThrow();
+
+                ProjectMembership updatedOldOwnerMembership = projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(
+                                                project.getProjectId(),
+                                                owner.getUserId())
+                                .orElseThrow();
+
+                ProjectMembership updatedNewOwnerMembership = projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(
+                                                project.getProjectId(),
+                                                newOwner.getUserId())
+                                .orElseThrow();
+
+                assertThat(updatedProject.getOwner().getUserId())
+                                .isEqualTo(newOwner.getUserId());
+
+                assertThat(updatedOldOwnerMembership.getRole())
+                                .isEqualTo(ProjectRole.ADMIN);
+
+                assertThat(updatedNewOwnerMembership.getRole())
+                                .isEqualTo(ProjectRole.OWNER);
+        }
+        // ---- END OF TRANSFER OWNERSHIP TESTS ----
+
 }

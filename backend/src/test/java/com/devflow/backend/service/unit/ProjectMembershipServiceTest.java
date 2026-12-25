@@ -492,4 +492,79 @@ class ProjectMembershipServiceTest {
         }
         // ---- END OF REMOVE MEMBER FROM PROJECT TESTS ----
 
+        // ---- TRANSFER OWNERSHIP TESTS ----
+        @Test
+        void shouldTransferOwnershipSuccessfully() {
+
+                ProjectMembership currentOwnerMembership = new ProjectMembership(
+                                owner, project, ProjectRole.OWNER);
+
+                ProjectMembership newOwnerMembership = new ProjectMembership(admin,
+                                project, ProjectRole.ADMIN);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                ownerId)).thenReturn(Optional.of(
+                                                                currentOwnerMembership));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                adminId)).thenReturn(Optional.of(
+                                                                newOwnerMembership));
+
+                projectMembershipService.transferOwnership(ownerId, adminId,
+                                projectId);
+
+                assertThat(currentOwnerMembership.getRole())
+                                .isEqualTo(ProjectRole.ADMIN);
+                assertThat(newOwnerMembership.getRole())
+                                .isEqualTo(ProjectRole.OWNER);
+                assertThat(project.getOwner()).isEqualTo(admin);
+        }
+
+        @Test
+        void shouldRejectOwnershipTransferByNonOwner() {
+                ProjectMembership actorMembership = new ProjectMembership(admin,
+                                project, ProjectRole.ADMIN);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                adminId)).thenReturn(Optional.of(
+                                                                actorMembership));
+
+                assertThatThrownBy(() -> projectMembershipService.transferOwnership(
+                                adminId, adminId, projectId)).isInstanceOf(
+                                                ResourceAccessDeniedException.class);
+        }
+
+        @Test
+        void shouldRejectTransferToNonMember() {
+                ProjectMembership currentOwnerMembership = new ProjectMembership(
+                                owner, project, ProjectRole.OWNER);
+
+                when(projectRepository.findById(projectId))
+                                .thenReturn(Optional.of(project));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                ownerId)).thenReturn(Optional.of(
+                                                                currentOwnerMembership));
+
+                when(projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                adminId)).thenReturn(
+                                                                Optional.empty());
+
+                assertThatThrownBy(() -> projectMembershipService.transferOwnership(
+                                ownerId, adminId, projectId)).isInstanceOf(
+                                                ResourceAccessDeniedException.class);
+        }
+        // ---- END OF TRANSFER OWNERSHIP TESTS ----
+
 }
