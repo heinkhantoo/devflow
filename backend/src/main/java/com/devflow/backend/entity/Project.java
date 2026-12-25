@@ -7,6 +7,7 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 @Entity
@@ -89,6 +90,11 @@ public class Project {
     public void updateDetails(String name, String description) {
         this.name = name;
         this.description = description;
+    }
+
+    // add this method for ownership transfer with null safety
+    public void transferOwnership(User newOwner) {
+        this.owner = Objects.requireNonNull(newOwner);
     }
 
     public void archive() {
