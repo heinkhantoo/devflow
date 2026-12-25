@@ -208,4 +208,55 @@ public class ProjectMembershipService {
                 projectMembershipRepository.delete(targetMembership);
         }
 
+        // ---- TRANSFER OWNERSHIP ----
+        @Transactional
+        public void transferOwnership(UUID actorId, UUID newOwnerId,
+                        UUID projectId) {
+
+                Project project = projectRepository.findById(projectId)
+                                .orElseThrow(() -> new EntityNotFoundException(
+                                                "Project not found"));
+
+                if (project.getArchivedAt() != null) {
+                        throw new IllegalStateException(
+                                        "Cannot transfer ownership of an archived project");
+                }
+
+                ProjectMembership currentOwnerMembership = projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                actorId)
+                                .orElseThrow(() -> new ResourceAccessDeniedException(
+                                                "You are not a member of this project"));
+
+                if (currentOwnerMembership.getRole() != ProjectRole.OWNER) {
+                        throw new ResourceAccessDeniedException(
+                                        "Only the current owner can transfer project ownership");
+                }
+
+                if (actorId.equals(newOwnerId)) {
+                        throw new IllegalArgumentException(
+                                        "You are already the project owner");
+                }
+
+                ProjectMembership newOwnerMembership = projectMembershipRepository
+                                .findByProject_ProjectIdAndUser_UserId(projectId,
+                                                newOwnerId)
+                                .orElseThrow(() -> new ResourceAccessDeniedException(
+                                                "The new owner must already be a project member"));
+
+                if (newOwnerMembership.getRole() == ProjectRole.OWNER) {
+                        throw new IllegalStateException(
+                                        "The selected member is already an owner");
+                }
+
+                // Demote the current owner first.
+                currentOwnerMembership.changeRole(ProjectRole.ADMIN);
+
+                // Promote the selected member.
+                newOwnerMembership.changeRole(ProjectRole.OWNER);
+
+                // Update projects.owner_id.
+                project.transferOwnership(newOwnerMembership.getUser());
+        }
+
 }
