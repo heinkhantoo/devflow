@@ -19,15 +19,11 @@ public class Invitation {
     protected Invitation() {
     }
 
-    public Invitation(
-            Project project,
-            User inviter,
-            String inviteeEmail,
-            String tokenHash,
-            ProjectRole role,
-            Instant expiresAt) {
+    public Invitation(Project project, User inviter, String inviteeEmail,
+            String tokenHash, ProjectRole role, Instant expiresAt) {
         if (role == ProjectRole.OWNER) {
-            throw new IllegalArgumentException("An invitation cannot grant OWNER role");
+            throw new IllegalArgumentException(
+                    "An invitation cannot grant OWNER role");
         }
 
         this.project = project;
@@ -78,6 +74,12 @@ public class Invitation {
 
     public void accept() {
         ensurePending();
+
+        if (isExpired(Instant.now())) {
+            expire();
+            throw new IllegalStateException("This invitation has expired");
+        }
+
         this.status = InvitationStatus.ACCEPTED;
         this.respondedAt = Instant.now();
     }
@@ -102,8 +104,13 @@ public class Invitation {
 
     private void ensurePending() {
         if (this.status != InvitationStatus.PENDING) {
-            throw new IllegalStateException("Invitation is already responded or expired!");
+            throw new IllegalStateException(
+                    "Invitation is already responded or expired!");
         }
+    }
+
+    private boolean isExpired(Instant now) {
+        return !now.isAfter(this.expiresAt);
     }
 
     public UUID getInvitationId() {
