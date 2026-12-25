@@ -11,7 +11,8 @@ import java.util.Optional;
 
 public interface InvitationRepository extends JpaRepository<Invitation, UUID> {
 
-    List<Invitation> findByProject_ProjectIdAndStatus(UUID projectId, InvitationStatus Status);
+    List<Invitation> findByProject_ProjectIdAndStatus(UUID projectId,
+            InvitationStatus status);
 
     Optional<Invitation> findByTokenHash(String tokenHash);
 
