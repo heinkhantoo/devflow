@@ -30,7 +30,8 @@ public class UserRepositoryTest {
 
         userRepository.save(user);
 
-        Optional<User> result = userRepository.findByEmail("hansolo@example.com");
+        Optional<User> result = userRepository
+                .findByEmailIgnoreCase("hansolo@example.com");
 
         assertThat(result).isPresent();
         assertThat(result.get().getName()).isEqualTo("Hansolo");
@@ -40,7 +41,8 @@ public class UserRepositoryTest {
     @Test
     void shouldReturnEmptyWhenUserDoesNotExist() {
 
-        Optional<User> result = userRepository.findByEmail("unknown@example.com");
+        Optional<User> result = userRepository
+                .findByEmailIgnoreCase("unknown@example.com");
 
         assertThat(result).isEmpty();
     }
