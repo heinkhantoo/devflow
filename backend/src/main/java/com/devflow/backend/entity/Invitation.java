@@ -110,7 +110,7 @@ public class Invitation {
     }
 
     private boolean isExpired(Instant now) {
-        return !now.isAfter(this.expiresAt);
+        return !now.isBefore(this.expiresAt);
     }
 
     public UUID getInvitationId() {
